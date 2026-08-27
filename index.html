@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#171326">
+<title>Little Abyss — Roguelike Infinito</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0d0b16;color:#fff;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+canvas{display:block;width:100%;height:100%;touch-action:none;background:radial-gradient(circle at 50% 40%,#2a2047 0,#11101d 52%,#090810 100%)}
+#hud{position:fixed;inset:0;pointer-events:none;padding:calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column;justify-content:space-between}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pill{background:#19162aee;border:1px solid #4b426d;border-radius:14px;padding:7px 10px;font-size:12px;box-shadow:0 4px 16px #0005}.bar{width:145px;height:13px;background:#29233a;border-radius:8px;overflow:hidden;border:1px solid #51476e}.fill{height:100%;width:50%;transition:.15s}
+#top{display:flex;justify-content:space-between;align-items:flex-start}.right{text-align:right}
+#controls{display:flex;justify-content:space-between;align-items:end}.stick{width:112px;height:112px;border-radius:50%;background:#ffffff12;border:2px solid #ffffff22;pointer-events:auto;position:relative;touch-action:none}.knob{position:absolute;width:48px;height:48px;border-radius:50%;background:#ffffff22;border:2px solid #ffffff35;left:31px;top:31px}
+#cards,#menu{position:fixed;inset:0;background:#090812d9;backdrop-filter:blur(7px);display:none;align-items:center;justify-content:center;padding:16px;z-index:5}
+.panel{width:min(950px,100%);max-height:92vh;overflow:auto;background:#171426;border:1px solid #5c4c83;border-radius:24px;padding:18px;box-shadow:0 20px 80px #000a}
+h1,h2{margin:4px 0 10px} .muted{color:#aaa2bc;font-size:13px}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.card{background:linear-gradient(160deg,#241d3c,#171426);border:1px solid #66558d;border-radius:18px;padding:15px;min-height:205px;color:white;text-align:left}.card:active{transform:scale(.98)}.rarity{font-size:11px;opacity:.8;text-transform:uppercase;letter-spacing:1px}.icon{font-size:34px}.card b{font-size:18px}.card p{font-size:12px;color:#c2bbd0;line-height:1.4}.btn{border:1px solid #65548b;background:#28213e;color:#fff;border-radius:14px;padding:10px 14px;font-weight:700}.btn:active{transform:scale(.97)}
+.tabs{display:flex;gap:6px;overflow:auto;margin-bottom:12px}.tab{white-space:nowrap}.tab.active{background:#6a4fb0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}.item{background:#211b34;border:1px solid #40355b;border-radius:14px;padding:10px}.small{font-size:11px;color:#aaa2bc}
+@media(max-width:650px){.cards{grid-template-columns:1fr}.card{min-height:145px}.stick{width:100px;height:100px}.knob{left:27px;top:27px}.bar{width:105px}}
+</style>
+
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Little Abyss">
+<meta name="theme-color" content="#171326">
+<link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+  <div id="top">
+    <div class="row">
+      <div class="pill">❤️ <span id="hp">100</span>/<span id="maxhp">100</span><div class="bar"><div id="hpbar" class="fill" style="background:#ff668c"></div></div></div>
+      <div class="pill">⭐ LV <span id="lvl">1</span> · XP <span id="xp">0</span>/<span id="nextxp">20</span></div>
+    </div>
+    <div class="right">
+      <div class="pill">🌊 Wave <span id="wave">1</span></div><div class="pill">🔥 Combo <span id="combo">0</span></div>
+      <div class="pill">💰 <span id="coins">0</span></div>
+    </div>
+  </div>
+  <div id="controls">
+    <div class="stick" id="stick"><div class="knob" id="knob"></div></div>
+    <div class="row">
+      <button class="btn" id="menuBtn" style="pointer-events:auto">☰</button>
+    </div>
+  </div>
+</div>
+
+<div id="cards"><div class="panel"><h2>✨ Subiu de nível!</h2><p class="muted">Escolha 1 carta. Poderes evoluem no nível 6; passivas não evoluem.</p><div id="cardList" class="cards"></div></div></div>
+<div id="menu"><div class="panel">
+<h1>🌙 Little Abyss</h1><p class="muted">Roguelike infinito mobile — sobreviva, evolua e monte sua build.</p>
+<div class="tabs"><button class="btn tab active" data-tab="status">Status</button><button class="btn tab" data-tab="gacha">Gacha</button><button class="btn tab" data-tab="codex">Codex</button></div>
+<div id="tab-status"></div><div id="tab-gacha" style="display:none"></div><div id="tab-codex" style="display:none"></div>
+<br><button class="btn" id="closeMenu">Voltar ao jogo</button> <button class="btn" id="reset">Resetar save</button>
+</div></div>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),
+      rnd=(a,b)=>Math.random()*(b-a)+a, pick=a=>a[Math.floor(Math.random()*a.length)];
+const SAVE="little_abyss_save_v2";
+
+const powers=[
+["Spark Orb","⚡","Orbe elétrico teleguiado.",["+20% dano","+15% velocidade","+1 ricochete","+20% alcance","+30% dano"],"Storm Nova","Evolui para uma tempestade que dispara raios em cadeia e explode no impacto."],
+["Moon Blade","🌙","Lâmina lunar que orbita o herói.",["+18% dano","+20% raio","+1 lâmina","+15% velocidade","+25% dano"],"Lunar Eclipse","Cria cinco lâminas gigantes e uma zona de cortes persistente."],
+["Cuddle Bomb","🧸","Ursinho explosivo procura inimigos.",["+25% dano","+20% área","+1 bomba","+20% velocidade","+30% dano"],"Bear Meteor","Invoca uma chuva de ursinhos explosivos."],
+["Bubble Pop","🫧","Bolhas perseguem e explodem.",["+1 bolha","+20% dano","+25% velocidade","+20% área","+1 bolha"],"Bubble Kingdom","Enche a arena de bolhas que congelam e explodem em cadeia."],
+["Starfall","⭐","Estrelas caem sobre inimigos.",["+20% dano","+20% frequência","+15% área","+1 estrela","+30% dano"],"Cosmic Rain","Chuva cósmica cobre a arena por vários segundos."],
+["Leaf Cutter","🍃","Folhas afiadas voam em linha.",["+25% dano","+1 projétil","+20% velocidade","+15% alcance","+30% dano"],"Forest Cyclone","Ciclone de folhas segue o herói."],
+["Frost Fox","🦊","Raposa de gelo dispara projéteis lentificantes.",["+20% dano","+10% lentidão","+1 projétil","+20% alcance","+25% dano"],"Arctic Fox","Raposa gigante congela inimigos próximos."],
+["Tiny Meteor","☄️","Meteoritos caem em áreas aleatórias.",["+20% dano","+20% área","+15% frequência","+1 meteoro","+30% dano"],"Planet Crash","Planeta cai no alvo e cria gravidade."],
+["Rainbow Beam","🌈","Raio atravessa inimigos.",["+20% dano","+15% largura","+1 penetração","+20% alcance","+30% dano"],"Prism Cannon","Canhão prismático varre a arena."],
+["Ghost Bell","👻","Sino espectral pulsa dano.",["+20% dano","+15% raio","+20% frequência","+1 pulso","+30% dano"],"Haunting Choir","Três sinos atordoam inimigos."],
+["Cherry Shuriken","🍒","Shurikens de cereja ricocheteiam.",["+1 shuriken","+20% dano","+20% velocidade","+1 ricochete","+25% dano"],"Cherry Blossom","Tempestade de pétalas e shurikens."],
+["Paw Missile","🐾","Mísseis-patinha teleguiados.",["+1 míssil","+20% dano","+20% velocidade","+15% alcance","+30% dano"],"Paw Barrage","Salva gigante de patas teleguiadas."],
+["Magic Teacup","🫖","Xícara mágica explode em área.",["+20% dano","+20% área","+15% frequência","+1 xícara","+25% dano"],"Royal Tea Party","Xícaras aparecem e explodem em sequência."],
+["Plush Hammer","🔨","Martelo de pelúcia golpeia perto.",["+25% dano","+15% raio","+20% velocidade","+1 golpe","+30% dano"],"Giant Plush","Martelo colossal cai repetidamente."],
+["Firefly Swarm","✨","Vagalumes perseguem e queimam.",["+2 vagalumes","+20% dano","+20% velocidade","+15% duração","+30% dano"],"Fairy Eclipse","Enxame forma um círculo de fogo."],
+["Candy Shot","🍬","Balas doces em cone.",["+1 bala","+20% dano","+20% velocidade","+15% alcance","+30% dano"],"Candy Storm","Tempestade de doces ricocheteia."],
+["Cloud Puff","☁️","Nuvem lança pequenos raios.",["+20% dano","+20% área","+15% frequência","+1 raio","+30% dano"],"Thunder Cloud","Nuvem colossal acompanha o herói."],
+["Koi Splash","🐟","Peixes de água empurram inimigos.",["+20% dano","+15% empurrão","+1 peixe","+20% alcance","+30% dano"],"Ocean Parade","Onda de peixes atravessa a arena."],
+["Dango Roll","🍡","Dangos rolam e atropelam.",["+20% dano","+20% velocidade","+1 dango","+15% raio","+30% dano"],"Dango Train","Trem infinito de dangos."],
+["Paper Crane","🪽","Tsurus voam e ricocheteiam.",["+1 tsuru","+20% dano","+20% velocidade","+1 ricochete","+30% dano"],"Thousand Cranes","Mil tsurus atravessam a arena."],
+["Bunny Boomerang","🐰","Bumerangue retorna ao herói.",["+20% dano","+20% velocidade","+15% alcance","+1 ricochete","+30% dano"],"Bunny Galaxy","Bumerangues orbitam em espiral."],
+["Rose Whip","🌹","Chicote de rosas em arco.",["+20% dano","+20% arco","+15% alcance","+1 chicote","+30% dano"],"Thorn Queen","Espinhos gigantes surgem em círculos."],
+["Pocket Dragon","🐲","Mini dragão cospe fogo.",["+20% dano","+15% alcance","+20% velocidade","+1 sopro","+30% dano"],"Dragon Parade","Três dragões gigantes cuspem fogo."],
+["Dream Pillow","💤","Travesseiros causam sono.",["+20% dano","+10% sono","+1 travesseiro","+20% área","+30% dano"],"Dream World","Sonho coletivo deixa inimigos lentos e vulneráveis."],
+["Lucky Dice","🎲","Dados mágicos têm efeitos variados.",["+20% dano","+10% crítico","+1 dado","+15% alcance","+30% dano"],"Jackpot Storm","Dados gigantes repetem seus melhores resultados."],
+["Heart Arrow","💗","Flechas de coração perfuram.",["+20% dano","+1 penetração","+15% velocidade","+1 flecha","+30% dano"],"Heartbreaker","Chuva de flechas marca inimigos."],
+["Sunflower","🌻","Girassóis disparam sementes.",["+1 semente","+20% dano","+15% alcance","+20% frequência","+30% dano"],"Solar Garden","Jardim solar dispara em todas as direções."],
+["Pixel Sword","🗡️","Espada pixelada ataca o alvo próximo.",["+25% dano","+20% alcance","+15% velocidade","+1 golpe","+30% dano"],"Pixel Excalibur","Lâmina colossal corta a arena."],
+["Spirit Ribbon","🎀","Fita espiritual serpenteia pelos inimigos.",["+20% dano","+20% velocidade","+15% alcance","+1 fita","+30% dano"],"Ribbon Dimension","Fitas criam portais de ataque."],
+["Bubble Wand","🪄","Varinha dispara bolhas teleguiadas.",["+1 bolha","+20% dano","+20% velocidade","+15% área","+30% dano"],"Bubble Universe","Portais disparam ondas infinitas."],
+["Comet Cat","🐱","Gatinho-cometa atravessa a arena.",["+20% dano","+20% velocidade","+15% frequência","+1 cometa","+30% dano"],"Cataclysm","Chuva de gatos-cometa."]
+];
+
+const passives=[
+["Vitality","❤️","Aumenta vida máxima.",["+15 HP","+15 HP","+20 HP","+20 HP","+30 HP"]],
+["Swift Paws","🐾","Aumenta velocidade.",["+5%","+5%","+7%","+7%","+10%"]],
+["Lucky Charm","🍀","Aumenta chance crítica.",["+3%","+3%","+4%","+4%","+6%"]],
+["Glass Heart","💎","Mais dano, menos vida.",["+5%/-2%","+5%/-2%","+7%/-3%","+7%/-3%","+10%/-4%"]],
+["Iron Fluff","🛡️","Reduz dano recebido.",["3%","3%","4%","4%","6%"]],
+["Gold Magnet","🧲","Aumenta raio de coleta.",["+15%","+15%","+20%","+20%","+30%"]],
+["Scholar","📚","Aumenta XP recebida.",["+8%","+8%","+10%","+10%","+15%"]],
+["Overcharge","🔋","Aumenta dano geral.",["+5%","+5%","+7%","+7%","+10%"]],
+["Cooldown Ribbon","🎀","Reduz recargas.",["3%","3%","4%","4%","6%"]],
+["Big Backpack","🎒","Aumenta moedas.",["+10%","+10%","+15%","+15%","+20%"]],
+["Thorny Coat","🌵","Dá dano ao contato.",["+5","+5","+8","+8","+12"]],
+["Warm Cocoa","☕","Regenera vida.",["0,5 HP/s","0,5","0,8","0,8","1,2"]],
+["Focus","🎯","Aumenta alcance.",["+5%","+5%","+7%","+7%","+10%"]],
+["Tiny Giant","🌟","Aumenta projéteis.",["+5%","+5%","+7%","+7%","+10%"]],
+["Second Wind","🪽","Melhora curas.",["+10%","+10%","+15%","+15%","+20%"]],
+["Lucky Coin","🪙","Chance de duplicar moedas.",["5%","5%","8%","8%","12%"]],
+["Familiar","🐣","Familiar ataca periodicamente.",["+5 dano","+5","+8","+8","+12"]],
+["Boss Slayer","👑","Dano contra elites/bosses.",["+8%","+8%","+10%","+10%","+15%"]],
+["Regeneration","💚","Regenera HP por segundo.",["0,3 HP/s","0,3","0,5","0,5","0,8"]],
+["Shield Bubble","🫧","Escudo bloqueia um golpe.",["35s","32s","30s","27s","24s"]]
+];
+
+const starter={coins:500,ownedPowers:[0,1,2,3,4],ownedPassives:[0,1,2,3,4],
+powerLv:{},passiveLv:{},weaponLv:0,armorLv:0,character:0,runBestWave:0,totalKills:0};
+
+let save=Object.assign(starter, JSON.parse(localStorage.getItem(SAVE)||"null")||{});
+save.ownedPowers=[...new Set(save.ownedPowers||[0,1,2,3,4])];
+save.ownedPassives=[...new Set(save.ownedPassives||[0,1,2,3,4])];
+
+const state={
+paused:false,level:1,xp:0,nextxp:25,wave:1,hp:100,maxhp:100,x:innerWidth/2,y:innerHeight/2,
+dx:0,dy:0,damage:12,speed:2.8,crit:.05,armor:0,magnet:80,xpMult:1,coinMult:1,attackMult:1,cooldownMult:1,
+enemies:[],shots:[],particles:[],orbs:[],drops:[],spawn:0,clock:0,waveClock:0,fireClock:0,
+bossActive:false,kills:0,combo:0,comboTimer:0,shake:0,invuln:0,runCoins:0
+};
+
+const canvas=$("game"),ctx=canvas.getContext("2d");
+function resize(){canvas.width=innerWidth*devicePixelRatio;canvas.height=innerHeight*devicePixelRatio;
+canvas.style.width=innerWidth+"px";canvas.style.height=innerHeight+"px";ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0)}
+addEventListener("resize",resize);resize();
+
+function persist(){localStorage.setItem(SAVE,JSON.stringify(save))}
+function stats(){
+let glass=(save.passiveLv[3]||0), vit=(save.passiveLv[0]||0), swift=(save.passiveLv[1]||0);
+state.maxhp=100+vit*15-Math.floor(state.maxhp*glass*.02);
+state.speed=2.8*(1+swift*.05);
+state.crit=.05+(save.passiveLv[2]||0)*.03+(save.passiveLv[15]||0)*.005;
+state.armor=Math.min(.75,save.armorLv*.025+(save.passiveLv[4]||0)*.03);
+state.magnet=80*(1+(save.passiveLv[5]||0)*.15);
+state.xpMult=1+(save.passiveLv[6]||0)*.08;
+state.attackMult=(1+save.weaponLv*.08)*(1+(save.passiveLv[7]||0)*.05)*(1+glass*.05);
+state.coinMult=1+(save.passiveLv[9]||0)*.1;
+state.cooldownMult=1-(save.passiveLv[8]||0)*.03;
+state.damage=12*state.attackMult;
+state.hp=clamp(state.hp,0,state.maxhp);
+}
+stats();
+
+function enemySpawn(forceBoss=false){
+const edge=Math.floor(Math.random()*4),m=80;let x,y;
+if(edge===0){x=-m;y=rnd(70,innerHeight)}else if(edge===1){x=innerWidth+m;y=rnd(70,innerHeight)}
+else if(edge===2){x=rnd(0,innerWidth);y=45-m}else{x=rnd(0,innerWidth);y=innerHeight+m}
+const isBoss=forceBoss, elite=!isBoss&&Math.random()<Math.min(.25,.05+state.wave*.005);
+const hp=(26+state.wave*6)*(elite?5:isBoss?25:1);
+state.enemies.push({x,y,hp,maxhp:hp,r:isBoss?40:elite?19:11,speed:(.52+state.wave*.014)*(isBoss?.45:elite?.7:1),
+boss:isBoss,elite,hit:0,slow:0});
+}
+
+function spawnBossIfNeeded(){
+if(state.wave%5===0 && !state.enemies.some(e=>e.boss) && !state.bossActive){
+state.bossActive=true; enemySpawn(true); showToast(state.wave%10===0?"👑 BOSS!" :"⚠️ MINI-BOSS!");
+}
+}
+function showToast(text){
+let t=document.createElement("div");t.textContent=text;t.style.cssText="position:fixed;top:22%;left:50%;transform:translate(-50%,-50%);z-index:9;background:#211a36ee;border:2px solid #8e72c8;border-radius:20px;padding:16px 25px;font-size:25px;font-weight:900;box-shadow:0 15px 60px #0008;pointer-events:none";
+document.body.appendChild(t);setTimeout(()=>t.remove(),1500);
+}
+
+function damageEnemy(e,dmg,source){
+if(e.hp<=0)return;
+let crit=Math.random()<state.crit; dmg*=crit?2:1;
+if(source==="boss")dmg*=1.25;
+e.hp-=dmg;e.hit=5;
+if(e.hp<=0){
+save.totalKills++;state.kills++;state.combo++;state.comboTimer=180;
+let xp=Math.ceil((e.boss?70:e.elite?18:4)*(1+(state.combo>=10?.25:0))*state.xpMult);
+state.xp+=xp;
+let coins=Math.ceil((e.boss?80:e.elite?12:2)*state.coinMult);
+if(Math.random()<(save.passiveLv[15]||0)*.03)coins*=2;
+state.runCoins+=coins;
+if(Math.random()<.06)state.drops.push({x:e.x,y:e.y,type:Math.random()<.7?"heal":"magnet",life:900});
+for(let i=0;i<8;i++)state.particles.push({x:e.x,y:e.y,vx:rnd(-2.5,2.5),vy:rnd(-2.5,2.5),life:35});
+if(e.boss){state.bossActive=false;state.wave=Math.max(state.wave,state.wave);state.runCoins+=150;showToast("🏆 CHEFE DERROTADO! +150");}
+}
+}
+
+function levelUp(){
+state.paused=true;$("cards").style.display="flex";
+const choices=[], seen=new Set();
+for(let tries=0;choices.length<3&&tries<30;tries++){
+let type=Math.random()<.67?"power":"passive";
+let pool=type==="power"?save.ownedPowers:save.ownedPassives;
+if(!pool.length)continue;
+let id=pick(pool),key=type+id;
+if(seen.has(key))continue;
+let lv=type==="power"?(save.powerLv[id]||0):(save.passiveLv[id]||0);
+if((type==="power"&&lv>=6)||(type==="passive"&&lv>=5))continue;
+seen.add(key);choices.push({type,id});
+}
+while(choices.length<3)choices.push({type:"coin",id:0});
+$("cardList").innerHTML="";
+choices.forEach(c=>{
+let d=document.createElement("button");d.className="card";
+if(c.type==="coin"){
+d.innerHTML='<div class="icon">💰</div><div class="rarity">Bônus</div><b>Bolsa de Moedas</b><p>Receba 120 moedas imediatamente.</p>';
+d.onclick=()=>{state.runCoins+=120;closeCards()};$("cardList").appendChild(d);return;
+}
+let arr=c.type==="power"?powers[c.id]:passives[c.id],lv=c.type==="power"?(save.powerLv[c.id]||0):(save.passiveLv[c.id]||0),next=lv+1,evo=c.type==="power"&&next===6;
+let upgrade=arr[c.type==="power"?3:3][Math.min(lv,4)];
+d.innerHTML=`<div class="icon">${arr[1]}</div><div class="rarity">${c.type==="power"?"PODER":"PASSIVA"} · NÍVEL ${next}</div><b>${arr[0]}${evo?" ✨":""}</b><p>${arr[2]}<br><br><strong>${evo?arr[5]:upgrade}</strong></p>`;
+d.onclick=()=>{if(c.type==="power")save.powerLv[c.id]=Math.min(6,(save.powerLv[c.id]||0)+1);else save.passiveLv[c.id]=Math.min(5,(save.passiveLv[c.id]||0)+1);persist();stats();closeCards();};
+$("cardList").appendChild(d);
+});
+}
+function closeCards(){$("cards").style.display="none";state.paused=false;stats()}
+
+function nearest(){
+let best=null,bd=1e9;
+for(const e of state.enemies){let d=Math.hypot(e.x-state.x,e.y-state.y);if(d<bd){bd=d;best=e}}
+return best;
+}
+function fire(){
+let active=save.ownedPowers.filter(id=>(save.powerLv[id]||0)>0);
+if(!active.length)return;
+active.forEach(id=>{
+let lv=save.powerLv[id]||0,target=nearest();if(!target)return;
+let a=Math.atan2(target.y-state.y,target.x-state.x),count=1+Math.floor(lv/4);
+if(id===1){ // orbiting blade
+ for(let i=0;i<count;i++)state.orbs.push({x:state.x,y:state.y,a:state.clock*.04+i*6.28/count,r:7+lv,life:18});
+ return;
+}
+for(let i=0;i<count;i++){
+let spread=(i-(count-1)/2)*.12,aa=a+spread;
+state.shots.push({x:state.x,y:state.y,vx:Math.cos(aa)*(5.3+lv*.12),vy:Math.sin(aa)*(5.3+lv*.12),
+r:5+lv*.35,dmg:state.damage*(1+lv*.13)*(id===2?1.35:1),life:105,power:id,penetrate:lv>=3});
+}
+});
+}
+
+function collectDrops(){
+state.drops=state.drops.filter(d=>{
+let dist=Math.hypot(d.x-state.x,d.y-state.y);
+if(dist<state.magnet){if(d.type==="heal")state.hp=clamp(state.hp+20,state.hp,state.maxhp);else{state.xp+=8;state.runCoins+=5}return false}
+return --d.life>0;
+});
+}
+function update(dt){
+if(state.paused)return;
+state.clock+=dt;state.waveClock+=dt;state.fireClock-=dt;state.spawn-=dt;state.invuln=Math.max(0,state.invuln-dt);
+if(state.comboTimer>0)state.comboTimer-=dt;else state.combo=0;
+if(state.fireClock<=0){fire();state.fireClock=Math.max(7,25*state.cooldownMult)}
+if(state.spawn<=0){enemySpawn();state.spawn=Math.max(5,30-state.wave*.45)}
+if(state.waveClock>=38){state.wave++;state.waveClock=0;showToast(`🌊 WAVE ${state.wave}`);spawnBossIfNeeded()}
+spawnBossIfNeeded();
+
+state.x=clamp(state.x+state.dx*state.speed*dt,25,innerWidth-25);
+state.y=clamp(state.y+state.dy*state.speed*dt,70,innerHeight-25);
+
+for(const o of state.orbs){o.a+=.06*dt;o.x=state.x+Math.cos(o.a)*48;o.y=state.y+Math.sin(o.a)*48;
+for(const e of state.enemies)if(Math.hypot(o.x-e.x,o.y-e.y)<o.r+e.r)damageEnemy(e,state.damage*.65*dt,"orb");o.life-=dt}
+state.orbs=state.orbs.filter(o=>o.life>0);
+
+for(const e of state.enemies){
+let a=Math.atan2(state.y-e.y,state.x-e.x),slow=e.slow>0?.5:1;
+e.x+=Math.cos(a)*e.speed*slow*dt;e.y+=Math.sin(a)*e.speed*slow*dt;e.hit=Math.max(0,e.hit-dt);e.slow=Math.max(0,e.slow-dt);
+if(Math.hypot(e.x-state.x,e.y-state.y)<e.r+15&&state.invuln<=0){
+let dmg=(e.boss?12:e.elite?6:2.5)*(1-state.armor);
+state.hp-=dmg*dt/10;state.invuln=3;
+}
+if((save.passiveLv[10]||0)>0&&Math.hypot(e.x-state.x,e.y-state.y)<e.r+35)damageEnemy(e,(save.passiveLv[10]||0)*.45*dt,"thorn");
+}
+for(const s of state.shots){
+s.x+=s.vx*dt;s.y+=s.vy*dt;s.life-=dt;
+for(const e of state.enemies)if(s.life>0&&Math.hypot(s.x-e.x,s.y-e.y)<s.r+e.r){
+damageEnemy(e,s.dmg,"shot");if(save.powerLv[s.power]>=2&&s.power===6)e.slow=80;
+if(!s.penetrate)s.life=0;
+}
+}
+state.shots=state.shots.filter(s=>s.life>0&&s.x>-100&&s.x<innerWidth+100&&s.y>0&&s.y<innerHeight+100);
+state.enemies=state.enemies.filter(e=>e.hp>0);
+state.particles.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt});state.particles=state.particles.filter(p=>p.life>0);
+collectDrops();
+
+// Passive regeneration
+let regen=(save.passiveLv[11]||0)*.08+(save.passiveLv[18]||0)*.05;
+state.hp=clamp(state.hp+regen*dt,state.hp,state.maxhp);
+
+while(state.xp>=state.nextxp){state.xp-=state.nextxp;state.level++;state.nextxp=Math.floor(state.nextxp*1.18+8);levelUp()}
+if(state.hp<=0)endRun();
+renderHud();
+}
+
+function endRun(){
+state.paused=true;save.runBestWave=Math.max(save.runBestWave,state.wave);save.coins+=state.runCoins;persist();
+$("menu").style.display="flex";renderMenu();
+showToast(`💫 Run acabou! Wave ${state.wave}`);
+}
+function renderHud(){
+$("hp").textContent=Math.ceil(state.hp);$("maxhp").textContent=Math.ceil(state.maxhp);$("hpbar").style.width=(state.hp/state.maxhp*100)+"%";
+$("lvl").textContent=state.level;$("xp").textContent=state.xp;$("combo").textContent=state.combo;$("nextxp").textContent=state.nextxp;$("wave").textContent=state.wave;
+$("coins").textContent=save.coins+state.runCoins;
+}
+function draw(){
+ctx.clearRect(0,0,innerWidth,innerHeight);
+ctx.fillStyle="#0e0c18";ctx.fillRect(0,0,innerWidth,innerHeight);
+for(let x=0;x<innerWidth;x+=48)for(let y=55;y<innerHeight;y+=48){ctx.fillStyle=((x/48+y/48)%2?"#151225":"#12101f");ctx.fillRect(x,y,47,47)}
+// decorative stars
+for(let i=0;i<55;i++){ctx.fillStyle=i%3?"#ffffff18":"#bca5ff35";ctx.fillRect((i*97+state.wave*17)%innerWidth,70+(i*53)%(innerHeight-70),2,2)}
+// drops
+state.drops.forEach(d=>{ctx.fillStyle=d.type==="heal"?"#74ffad":"#ffe082";ctx.beginPath();ctx.arc(d.x,d.y,7,0,7);ctx.fill()});
+// shots
+state.shots.forEach(s=>{ctx.fillStyle=s.power===0?"#8cf5ff":"#ffd3ff";ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,7);ctx.fill()});
+state.orbs.forEach(o=>{ctx.fillStyle="#d7b8ff";ctx.beginPath();ctx.arc(o.x,o.y,o.r,0,7);ctx.fill()});
+// enemies
+state.enemies.forEach(e=>{
+ctx.save();ctx.translate(e.x,e.y);ctx.fillStyle=e.boss?"#a66cff":e.elite?"#ff9c79":"#ff6b9a";
+ctx.beginPath();ctx.arc(0,3,e.r,0,7);ctx.fill();
+ctx.beginPath();ctx.moveTo(-e.r*.55,-e.r*.35);ctx.lineTo(-e.r*.7,-e.r*1.15);ctx.lineTo(-e.r*.1,-e.r*.65);ctx.fill();
+ctx.beginPath();ctx.moveTo(e.r*.55,-e.r*.35);ctx.lineTo(e.r*.7,-e.r*1.15);ctx.lineTo(e.r*.1,-e.r*.65);ctx.fill();
+ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(-e.r*.32,0,e.r*.16,0,7);ctx.arc(e.r*.32,0,e.r*.16,0,7);ctx.fill();
+ctx.fillStyle="#30243b";ctx.beginPath();ctx.arc(-e.r*.32,0,e.r*.07,0,7);ctx.arc(e.r*.32,0,e.r*.07,0,7);ctx.fill();ctx.restore();
+if(e.boss||e.elite){ctx.fillStyle="#281e3b";ctx.fillRect(e.x-e.r,e.y-e.r-11,e.r*2,5);ctx.fillStyle="#ff719b";ctx.fillRect(e.x-e.r,e.y-e.r-11,e.r*2*Math.max(0,e.hp/e.maxhp),5)}
+});
+// hero
+ctx.save();ctx.translate(state.x,state.y);ctx.fillStyle="#ffe2aa";ctx.beginPath();ctx.arc(0,3,16,0,7);ctx.fill();
+ctx.beginPath();ctx.moveTo(-12,-8);ctx.lineTo(-16,-24);ctx.lineTo(-3,-14);ctx.fill();ctx.beginPath();ctx.moveTo(12,-8);ctx.lineTo(16,-24);ctx.lineTo(3,-14);ctx.fill();
+ctx.fillStyle="#382840";ctx.beginPath();ctx.arc(-6,2,2,0,7);ctx.arc(6,2,2,0,7);ctx.fill();ctx.strokeStyle="#382840";ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,6,5,.15,2.95);ctx.stroke();ctx.restore();
+state.particles.forEach(p=>{ctx.fillStyle="#fff8";ctx.fillRect(p.x,p.y,3,3)});
+}
+function loop(t){if(!window.last)window.last=t;let dt=Math.min(2.2,(t-window.last)/16.67);window.last=t;update(dt);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+
+// Touch joystick + optional keyboard for desktop testing
+let maxStick=35;
+function setStick(e){const r=$("stick").getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+let x=e.clientX-cx,y=e.clientY-cy,l=Math.hypot(x,y);if(l>maxStick){x=x/l*maxStick;y=y/l*maxStick}
+$("knob").style.transform=`translate(${x}px,${y}px)`;state.dx=x/maxStick;state.dy=y/maxStick}
+$("stick").addEventListener("pointerdown",e=>{$("stick").setPointerCapture(e.pointerId);setStick(e)});
+$("stick").addEventListener("pointermove",e=>{if($("stick").hasPointerCapture(e.pointerId))setStick(e)});
+$("stick").addEventListener("pointerup",()=>{state.dx=state.dy=0;$("knob").style.transform="translate(0,0)"});
+addEventListener("keydown",e=>{let k=e.key.toLowerCase();state.dx=(k==="a"?-1:k==="d"?1:state.dx);state.dy=(k==="w"?-1:k==="s"?1:state.dy)});
+addEventListener("keyup",e=>{if(["a","d"].includes(e.key.toLowerCase()))state.dx=0;if(["w","s"].includes(e.key.toLowerCase()))state.dy=0});
+
+$("menuBtn").onclick=()=>{$("menu").style.display="flex";state.paused=true;renderMenu()};
+$("closeMenu").onclick=()=>{$("menu").style.display="none";state.paused=false};
+$("reset").onclick=()=>{if(confirm("Apagar todo o progresso?")){localStorage.removeItem(SAVE);location.reload()}};
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{
+document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));b.classList.add("active");
+["status","gacha","codex"].forEach(t=>$("tab-"+t).style.display=t===b.dataset.tab?"block":"none");renderMenu();
+});
+
+function renderMenu(){
+$("tab-status").innerHTML=`<div class="grid">
+<div class="item"><b>⭐ Nível</b><br>${state.level}</div><div class="item"><b>🌊 Wave</b><br>${state.wave}</div>
+<div class="item"><b>🏆 Melhor Wave</b><br>${save.runBestWave}</div><div class="item"><b>☠️ Kills</b><br>${save.totalKills}</div>
+<div class="item"><b>💰 Moedas</b><br>${save.coins+state.runCoins}</div><div class="item"><b>⚔️ Arma</b><br>Lv ${save.weaponLv} · +${save.weaponLv*8}% dano</div>
+<div class="item"><b>🛡️ Armadura</b><br>Lv ${save.armorLv} · ${Math.round(save.armorLv*2.5)}% resistência</div>
+<div class="item"><b>✨ Poderes</b><br>${save.ownedPowers.length}/30</div><div class="item"><b>🌟 Passivas</b><br>${save.ownedPassives.length}/20</div></div>`;
+$("tab-gacha").innerHTML=`<h2>🎰 Gacha</h2><p class="muted">Desbloqueie conteúdo permanente. A progressão da run é separada do meta-progresso.</p><div class="grid">
+<div class="item"><b>⚡ Poder</b><p>300 moedas · novo poder aleatório.</p><button class="btn" onclick="gacha('power')">Abrir</button></div>
+<div class="item"><b>💎 Passiva</b><p>250 moedas · nova passiva aleatória.</p><button class="btn" onclick="gacha('passive')">Abrir</button></div>
+<div class="item"><b>⚔️ Arma</b><p>200 moedas · +8% dano por nível.</p><button class="btn" onclick="gacha('weapon')">Melhorar</button></div>
+<div class="item"><b>🛡️ Armadura</b><p>200 moedas · +2,5% resistência por nível.</p><button class="btn" onclick="gacha('armor')">Melhorar</button></div></div>`;
+$("tab-codex").innerHTML=`<h2>📖 Codex</h2><div class="grid">
+${powers.map((p,i)=>`<div class="item"><b>${p[1]} ${p[0]}</b><div class="small">${p[2]}</div><div class="small">Lv ${save.powerLv[i]||0}/6 · Evolução: ${p[4]}</div></div>`).join("")}
+${passives.map((p,i)=>`<div class="item"><b>${p[1]} ${p[0]}</b><div class="small">${p[2]}</div><div class="small">Lv ${save.passiveLv[i]||0}/5</div></div>`).join("")}</div>`;
+}
+window.gacha=function(type){
+const cost={power:300,passive:250,weapon:200,armor:200}[type],available=save.coins+state.runCoins;
+if(available<cost){alert("Moedas insuficientes.");return}
+if(type==="power"){
+let pool=powers.map((_,i)=>i).filter(i=>!save.ownedPowers.includes(i));if(!pool.length){alert("Todos os poderes desbloqueados!");return}
+save.coins=Math.max(0,save.coins-cost);if(state.runCoins>=cost&&save.coins===0)state.runCoins-=cost;
+let id=pick(pool);save.ownedPowers.push(id);alert(`✨ Novo poder: ${powers[id][1]} ${powers[id][0]}`);
+}else if(type==="passive"){
+let pool=passives.map((_,i)=>i).filter(i=>!save.ownedPassives.includes(i));if(!pool.length){alert("Todas as passivas desbloqueadas!");return}
+save.coins=Math.max(0,save.coins-cost);let id=pick(pool);save.ownedPassives.push(id);alert(`🌟 Nova passiva: ${passives[id][1]} ${passives[id][0]}`);
+}else if(type==="weapon"){save.coins=Math.max(0,save.coins-cost);save.weaponLv++;stats();alert(`⚔️ Arma nível ${save.weaponLv}!`)}
+else{save.coins=Math.max(0,save.coins-cost);save.armorLv++;stats();alert(`🛡️ Armadura nível ${save.armorLv}!`)}
+persist();renderMenu();
+};
+renderHud();renderMenu();
+</script>
+
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(console.error);
+  });
+}
+</script>
+
+</body>
+</html>
